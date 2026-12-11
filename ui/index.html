@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>local_PMJ — Offline Statistical Data Analysis</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">PMJ</span>
+      <span class="brand-title">local_PMJ</span>
+      <span class="offline-pill" title="100% Offline Local Engine">OFFLINE</span>
+    </div>
+    <nav class="menubar">
+      <div class="menu-group">
+        <button class="menu-btn" data-menu="file">File</button>
+        <div class="dropdown" id="menu-file">
+          <button onclick="UI.triggerOpenFile()">Open CSV / TSV / JSON / .pmj...</button>
+          <button onclick="UI.openModal('sample-modal')">Load Sample Dataset...</button>
+          <hr />
+          <button onclick="UI.exportTable('csv')">Export Active Table as CSV</button>
+          <button onclick="UI.exportTable('pmj')">Export Active Table as .pmj</button>
+        </div>
+      </div>
+      <div class="menu-group">
+        <button class="menu-btn" data-menu="tables">Tables</button>
+        <div class="dropdown" id="menu-tables">
+          <button onclick="UI.openTransformModal('formula')">New Formula Column...</button>
+          <hr />
+          <button onclick="UI.openTransformModal('summary')">Summary...</button>
+          <button onclick="UI.openTransformModal('subset')">Subset...</button>
+          <button onclick="UI.openTransformModal('sort')">Sort...</button>
+          <button onclick="UI.openTransformModal('stack')">Stack...</button>
+          <button onclick="UI.openTransformModal('split')">Split...</button>
+          <button onclick="UI.openTransformModal('transpose')">Transpose...</button>
+          <button onclick="UI.openTransformModal('join')">Join...</button>
+        </div>
+      </div>
+      <div class="menu-group">
+        <button class="menu-btn" data-menu="analyze">Analyze</button>
+        <div class="dropdown" id="menu-analyze">
+          <button onclick="UI.openAnalyzeModal('distribution')">Distribution...</button>
+          <button onclick="UI.openAnalyzeModal('fit_y_by_x')">Fit Y by X...</button>
+          <button onclick="UI.openAnalyzeModal('fit_model')">Fit Model (OLS)...</button>
+          <button onclick="UI.openAnalyzeModal('multivariate')">Multivariate &amp; PCA...</button>
+          <button onclick="UI.openAnalyzeModal('control_chart')">Control Chart (SPC)...</button>
+          <button onclick="UI.openAnalyzeModal('tabulate')">Tabulate...</button>
+        </div>
+      </div>
+      <div class="menu-group">
+        <button class="menu-btn" onclick="UI.openAnalyzeModal('graph_builder')">Graph Builder</button>
+      </div>
+      <div class="menu-group">
+        <button class="menu-btn" onclick="UI.openAnalyzeModal('doe')">DOE</button>
+      </div>
+      <div class="menu-group">
+        <button class="menu-btn" onclick="UI.switchTab('journal')">Journal (<span id="journal-count">0</span>)</button>
+      </div>
+    </nav>
+    <input type="file" id="file-input" accept=".csv,.tsv,.txt,.json,.pmj" style="display:none" />
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="sidebar-section">
+        <div class="section-header">
+          <span>Open Data Tables</span>
+          <button class="mini-btn" onclick="UI.openModal('sample-modal')" title="Load Sample">+</button>
+        </div>
+        <ul id="tables-list" class="item-list"></ul>
+      </div>
+
+      <div class="sidebar-section columns-section">
+        <div class="section-header">
+          <span>Columns</span>
+          <button class="mini-btn" onclick="UI.openTransformModal('formula')" title="Add Formula Column">f(x)</button>
+        </div>
+        <div class="hint-text">Click icon to toggle Continuous / Ordinal / Nominal</div>
+        <ul id="columns-list" class="item-list"></ul>
+      </div>
+
+      <div class="sidebar-section rows-section">
+        <div class="section-header"><span>Row States</span></div>
+        <div id="row-summary" class="row-summary">No table loaded</div>
+        <div class="row-actions">
+          <button class="small-btn" onclick="UI.applyRowAction('excluded', true)">Exclude Selected</button>
+          <button class="small-btn" onclick="UI.applyRowAction('excluded', false)">Include All</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-pane">
+      <div class="tab-bar" id="tab-bar">
+        <button class="tab-btn active" data-tab="table" onclick="UI.switchTab('table')">Data Table</button>
+        <button class="tab-btn" data-tab="reports" onclick="UI.switchTab('reports')">Analysis Reports</button>
+        <button class="tab-btn" data-tab="journal" onclick="UI.switchTab('journal')">Journal &amp; Log</button>
+      </div>
+
+      <!-- Data Table View -->
+      <section id="view-table" class="view active">
+        <div class="table-toolbar">
+          <span id="active-table-title" class="table-title">—</span>
+          <input type="search" id="table-filter" placeholder="Filter rows..." oninput="UI.renderTableGrid()" />
+        </div>
+        <div class="grid-container" id="grid-container"></div>
+      </section>
+
+      <!-- Reports View -->
+      <section id="view-reports" class="view">
+        <div id="reports-container" class="reports-container">
+          <div class="empty-state">
+            Run any analysis from the <strong>Analyze</strong>, <strong>Graph Builder</strong>, or <strong>DOE</strong> menu to view interactive reports here.
+          </div>
+        </div>
+      </section>
+
+      <!-- Journal View -->
+      <section id="view-journal" class="view">
+        <div class="table-toolbar">
+          <span class="table-title">Journal &amp; Reproducible Command Log</span>
+          <a class="primary-btn" href="/api/journal/export_html" target="_blank">Export Offline HTML</a>
+        </div>
+        <div id="journal-container" class="reports-container"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Sample Dataset Modal -->
+  <div id="sample-modal" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Load Built-in Sample Dataset</h3>
+        <button class="close-btn" onclick="UI.closeModal('sample-modal')">&times;</button>
+      </div>
+      <div id="samples-list" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Dynamic Dialog Modal -->
+  <div id="dialog-modal" class="modal">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3 id="dialog-title">Platform</h3>
+        <button class="close-btn" onclick="UI.closeModal('dialog-modal')">&times;</button>
+      </div>
+      <div id="dialog-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button class="secondary-btn" onclick="UI.closeModal('dialog-modal')">Cancel</button>
+        <button class="primary-btn" id="dialog-submit">Run</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
