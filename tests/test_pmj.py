@@ -179,6 +179,21 @@ class TestHTTPServer(unittest.TestCase):
         self.assertEqual(dist["platform"], "Distribution")
         self.assertEqual(dist["reports"][0]["n"], 150)
 
+    def test_port_in_use_fallback(self) -> None:
+        import errno
+        from unittest.mock import MagicMock, patch
+
+        fake_server = MagicMock()
+        fake_server.server_address = ("127.0.0.1", 54321)
+
+        with patch("server.ReusableThreadingHTTPServer") as mock_srv:
+            mock_srv.side_effect = [OSError(errno.EADDRINUSE, "Address already in use"), fake_server]
+            httpd, actual_port = start_server(port=8765, print_port=False)
+            self.assertIs(httpd, fake_server)
+            self.assertEqual(actual_port, 54321)
+            self.assertEqual(mock_srv.call_args_list[0].args[0], ("127.0.0.1", 8765))
+            self.assertEqual(mock_srv.call_args_list[1].args[0], ("127.0.0.1", 0))
+
 
 if __name__ == "__main__":
     unittest.main()

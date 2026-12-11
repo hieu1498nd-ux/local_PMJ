@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import html
 import json
 import mimetypes
@@ -394,6 +395,10 @@ class PMJRequestHandler(BaseHTTPRequestHandler):
         )
 
 
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+
+
 def start_server(port: int = 8765, print_port: bool = False) -> tuple[ThreadingHTTPServer, int]:
     store = create_app_state()
 
@@ -401,7 +406,19 @@ def start_server(port: int = 8765, print_port: bool = False) -> tuple[ThreadingH
         pass
 
     BoundHandler.store = store
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), BoundHandler)
+    try:
+        httpd = ReusableThreadingHTTPServer(("127.0.0.1", port), BoundHandler)
+    except OSError as exc:
+        if exc.errno == errno.EADDRINUSE and port != 0:
+            if not print_port:
+                print(
+                    f"Port {port} is already in use; falling back to a free localhost port.",
+                    file=sys.stderr,
+                    flush=True,
+                )
+            httpd = ReusableThreadingHTTPServer(("127.0.0.1", 0), BoundHandler)
+        else:
+            raise
     actual_port = httpd.server_address[1]
     if print_port:
         print(f"PORT:{actual_port}", flush=True)
